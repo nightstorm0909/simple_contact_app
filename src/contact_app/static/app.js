@@ -1,4 +1,5 @@
 (() => {
+  Debug.mark("app.js started (all scripts loaded)");
   const $ = (id) => document.getElementById(id);
   const STORAGE_KEY = "contacts-py:code"; // draft of the untitled buffer
   const FILE_KEY = "contacts-py:file";
@@ -154,6 +155,7 @@
     if (!file) localStorage.setItem(STORAGE_KEY, editor.getValue());
     updateTitle();
   });
+  Debug.mark("editor created");
 
   // Pick up edits made to the open file in another editor.
   window.addEventListener("focus", async () => {
@@ -206,11 +208,14 @@
 
   const initialLoad = (async () => {
     const cfg = await Files.config().catch(() => ({}));
+    Debug.mark("config fetched");
+    if (cfg.debug) Debug.enable();
     home = cfg.home || "";
     const path = cfg.initial_file || localStorage.getItem(FILE_KEY);
     if (!path) return updateTitle();
     try {
       await openFile(path);
+      Debug.mark("file opened", file?.name);
     } catch (e) {
       if (e.status === 404) localStorage.removeItem(FILE_KEY); // the file was deleted/moved
       updateTitle();
@@ -232,6 +237,7 @@
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open($("terminal"));
+  Debug.mark("terminal widget created");
 
   // --------------------------------------------------------------- socket
 
@@ -251,18 +257,30 @@
     conn.className = `chip ${online ? "chip-on" : "chip-off"}`;
   }
 
+  let retryDelay = 150;
+
   function connect() {
-    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    Debug.mark("WebSocket connecting");
+    fit.fit();
+    const lastFile = file?.path || localStorage.getItem(FILE_KEY) || "";
+    const query = new URLSearchParams({
+      rows: term.rows,
+      cols: term.cols,
+      cwd: lastFile.slice(0, lastFile.lastIndexOf("/")),
+      debug: Debug.enabled ? "1" : "0",
+    });
+    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?${query}`);
     ws.onopen = () => {
+      Debug.mark("WebSocket open (server starts the REPL immediately)");
+      retryDelay = 150;
       setConn(true);
-      fit.fit();
       sendSize();
-      send({ type: "restart", cwd: file?.dir });
     };
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data);
       if (msg.type === "output") term.write(msg.data);
       else if (msg.type === "phone") Phone.handle(msg);
+      else if (msg.type === "debug") Debug.mark(`server: ${msg.stage}`, `${msg.ms} ms after the server started it`);
       else if (msg.type === "status" && msg.cwd) {
         $("term-cwd").textContent = msg.scratch ? `${tilde(msg.cwd)}  (temporary scratch folder)` : tilde(msg.cwd);
         $("term-cwd").title = msg.cwd;
@@ -274,7 +292,8 @@
         term.write("\r\n\x1b[31m[disconnected from server — retrying…]\x1b[0m\r\n");
       }
       setConn(false);
-      setTimeout(connect, 2000);
+      setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 2000); // reconnect quickly once the server is back
     };
   }
 
@@ -364,5 +383,5 @@
   });
 
   setConn(false);
-  initialLoad.finally(connect);
+  connect(); // in parallel with loading the file; the server picks the folder from the URL
 })();

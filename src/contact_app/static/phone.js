@@ -84,7 +84,11 @@ window.Phone = (() => {
 
       const meta = el("div", "meta");
       meta.append(el("div", "name", name || "(no name yet)"));
-      meta.append(el("div", "sub", pick(o.attrs, PHONE_KEYS) || pick(o.attrs, EMAIL_KEYS) || `${o.cls} @ ${o.hex_id}`));
+      const phone = pick(o.attrs, PHONE_KEYS);
+      const email = pick(o.attrs, EMAIL_KEYS);
+      if (phone) meta.append(el("div", "sub", `✆ ${phone}`));
+      if (email) meta.append(el("div", "sub", `@ ${email}`));
+      if (!phone && !email) meta.append(el("div", "sub", `${o.cls} @ ${o.hex_id}`));
       row.append(avatar(o), meta);
       if (o.state === "constructing") row.append(el("span", "tag tag-building", "__init__…"));
       else if (o.cls !== "Contact") row.append(el("span", "tag", o.cls));

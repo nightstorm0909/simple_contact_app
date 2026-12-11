@@ -45,7 +45,12 @@ def _file_info(p: Path) -> dict:
 
 @router.get("/config")
 def config(request: Request) -> dict:
-    return {"initial_file": request.app.state.initial_file, "cwd": str(Path.cwd()), "home": str(Path.home())}
+    return {
+        "initial_file": request.app.state.initial_file,
+        "cwd": str(Path.cwd()),
+        "home": str(Path.home()),
+        "debug": request.app.state.debug,
+    }
 
 
 @router.get("/fs/list")

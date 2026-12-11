@@ -16,6 +16,18 @@ uv run contact-app ~/class/contacts.py   # open this file in the editor (created
 
 macOS / Linux only (uses a POSIX pseudo-terminal).
 
+### Debug mode (slow startup?)
+
+```bash
+uv run contact-app --debug        # logs every request + interpreter startup timings in this terminal
+```
+
+or open the page with **`?debug`** (e.g. `http://localhost:8000/?debug`; `?debug=0` turns it off again).
+A **STARTUP TIMELINE** panel lists each stage — HTML received, scripts loaded, editor/terminal created,
+WebSocket open, interpreter spawned, first output, `>>>` ready — with the time since page start and the
+gap to the previous stage; the slowest gap is highlighted. **COPY** puts the timeline on the clipboard.
+Typical numbers: ~50–110 ms from reload to `>>>`, of which ~60 ms is Python + its REPL starting.
+
 ## How it works
 
 * **OPEN** (`Ctrl/⌘+O`) browses the folders on this machine and loads a `.py` file; **SAVE** (`Ctrl/⌘+S`)

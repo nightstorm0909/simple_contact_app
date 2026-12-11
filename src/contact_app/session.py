@@ -5,6 +5,7 @@ import codecs
 import fcntl
 import json
 import os
+import re
 import shutil
 import signal
 import struct
@@ -12,11 +13,14 @@ import subprocess
 import sys
 import tempfile
 import termios
+import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 RUNTIME_DIR = Path(__file__).parent / "runtime"
 SCRIPT_NAME = "main.py"
+PROMPT = re.compile(r"(>>> |\(Pdb\) )$")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[=>]")
 
 Send = Callable[[dict], Awaitable[None]]
 
@@ -30,8 +34,12 @@ def _make_controlling_tty() -> None:
 
 
 class InterpreterSession:
-    def __init__(self, send: Send) -> None:
+    def __init__(self, send: Send, log: Callable[[str], None] | None = None) -> None:
         self._send = send
+        self._log = log  # set => debug timings are measured and reported
+        self._t0 = 0.0
+        self._pending_stages: list[str] = []
+        self._tail = ""
         self._loop = asyncio.get_running_loop()
         self._outbox: asyncio.Queue[dict] = asyncio.Queue()
         self._sender = asyncio.create_task(self._pump())
@@ -61,11 +69,22 @@ class InterpreterSession:
     def notice(self, text: str) -> None:
         self._post({"type": "output", "data": f"\r\n\x1b[1;31m{text}\x1b[0m\r\n"})
 
+    def enable_debug(self, log: Callable[[str], None]) -> None:
+        self._log = log
+
+    def _stage(self, stage: str) -> None:
+        if self._log is None:
+            return
+        ms = round((time.perf_counter() - self._t0) * 1000, 1)
+        self._log(f"[debug] interpreter {stage:<22} {ms:8.1f} ms after start request")
+        self._post({"type": "debug", "stage": stage, "ms": ms})
+
     # ----------------------------------------------------------------- process
 
     def start(self, code: str | None = None, path: Path | None = None, cwd: Path | None = None) -> None:
         """(Re)start the interpreter: ``python -i <path>`` in the file's folder, ``python -i main.py``
         on a scratch copy of ``code``, or a bare REPL in ``cwd``."""
+        self._t0 = time.perf_counter()
         self.stop()
         self._post({"type": "phone", "op": "reset"})
 
@@ -114,6 +133,9 @@ class InterpreterSession:
         finally:
             os.close(slave)
             os.close(events_w)
+        self._stage("process spawned")
+        self._pending_stages = ["first output", "prompt ready"]
+        self._tail = ""
 
         self._master, self._events = master, events_r
         self._decoder.reset()
@@ -167,7 +189,17 @@ class InterpreterSession:
         if not data:
             self._on_exit()
             return
-        self._post({"type": "output", "data": self._decoder.decode(data)})
+        text = self._decoder.decode(data)
+        if self._pending_stages and self._log is not None:
+            self._track_startup(text)
+        self._post({"type": "output", "data": text})
+
+    def _track_startup(self, text: str) -> None:
+        if self._pending_stages[0] == "first output":
+            self._stage(self._pending_stages.pop(0))
+        self._tail = (self._tail + ANSI.sub("", text))[-200:]
+        if PROMPT.search(self._tail):
+            self._stage(self._pending_stages.pop(0))
 
     def _on_events(self) -> None:
         try:

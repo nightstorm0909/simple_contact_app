@@ -475,6 +475,40 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 #theme-toggle::before { content: "◐ DARK"; }
 [data-theme="dark"] #theme-toggle::before { content: "◑ LIGHT"; }
 
+/* ============================================================ DEBUG */
+.debug-panel {
+  position: fixed;
+  right: 16px; bottom: 16px;
+  z-index: 100;
+  width: min(560px, 94vw);
+  max-height: 70vh;
+  overflow: auto;
+  font: 12px/1.4 var(--font-mono);
+  background: var(--panel); color: var(--fg);
+  border: var(--bw) solid var(--line);
+  box-shadow: 6px 6px 0 var(--hot);
+}
+.debug-bar {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  position: sticky; top: 0;
+  padding: 6px 8px;
+  background: var(--hot); color: #fff;
+  letter-spacing: 0.06em;
+}
+.debug-bar button {
+  font: 700 11px/1 var(--font-mono);
+  background: #fff; color: #000;
+  border: 2px solid #000;
+  padding: 3px 6px; margin-left: 6px;
+  cursor: pointer;
+}
+.debug-panel table { width: 100%; border-collapse: collapse; }
+.debug-panel th, .debug-panel td { text-align: left; padding: 3px 8px; border-bottom: 1px dashed var(--muted); white-space: nowrap; }
+.debug-panel td:nth-child(-n + 2), .debug-panel th:nth-child(-n + 2) { text-align: right; }
+.debug-panel td:last-child { white-space: normal; }
+.debug-panel tr.slow td { background: var(--accent); color: var(--accent-fg); font-weight: 800; }
+.debug-assets { padding: 6px 8px; color: var(--muted); }
+
 /* ============================================================ FILES */
 .file-name { color: var(--fg); text-transform: none; }
 
