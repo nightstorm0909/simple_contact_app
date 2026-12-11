@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A simple contact app</title>
+  <script>
+    document.documentElement.dataset.theme =
+      localStorage.getItem("theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+  <link rel="stylesheet" href="/static/vendor/codemirror.css" />
+  <link rel="stylesheet" href="/static/vendor/xterm.css" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">A simple <span class="brand-dot">contact</span> app</div>
+    <div id="server-warning" class="chip chip-off server-warning" role="alert" hidden>
+      SERVER IS OUT OF DATE — stop it (Ctrl+C) and run <code>uv run contact-app</code> again
+    </div>
+    <div class="font-ctl" data-font="all" role="group" aria-label="Text size in all panels">
+      <button type="button" data-step="-1" aria-label="Smaller text everywhere">A−</button>
+      <button type="button" class="font-val" data-step="0" title="Reset all text sizes">TEXT</button>
+      <button type="button" data-step="1" aria-label="Larger text everywhere">A+</button>
+    </div>
+    <button id="theme-toggle" class="btn" type="button" aria-label="Toggle light/dark theme"></button>
+  </header>
+
+  <main class="layout">
+    <!-- 01 PHONE -->
+    <section class="panel phone-panel" aria-label="Phone">
+      <div class="panel-bar">
+        <span class="panel-title">01 / PHONE</span>
+        <div class="actions">
+          <div class="font-ctl" data-font="phone" role="group" aria-label="Phone text size">
+            <button type="button" data-step="-1" aria-label="Smaller text">A−</button>
+            <button type="button" class="font-val" data-step="0" title="Reset"></button>
+            <button type="button" data-step="1" aria-label="Larger text">A+</button>
+          </div>
+          <span id="obj-count" class="chip">0 OBJECTS</span>
+        </div>
+      </div>
+      <div class="phone-stage">
+        <div class="phone">
+          <div class="phone-island"></div>
+          <div class="phone-screen">
+            <div class="status-bar">
+              <span id="clock">9:41</span>
+              <span class="status-icons" aria-hidden="true">▮▮▮▯ &nbsp;5G&nbsp; ▰▰▰▱</span>
+            </div>
+
+            <div id="list-screen" class="screen">
+              <div class="app-head">
+                <h1>Contacts</h1>
+                <span class="app-plus" aria-hidden="true">+</span>
+              </div>
+              <div class="search" aria-hidden="true">⌕&nbsp; Search</div>
+              <ul id="contact-list" class="contact-list"></ul>
+              <div id="empty-state" class="empty">
+                <div class="empty-big">0</div>
+                <p>No <code>Contact</code> objects exist yet.</p>
+                <p class="muted">Define <code>class Contact:</code> and create an instance —<br />it will appear here.</p>
+              </div>
+            </div>
+
+            <div id="detail-screen" class="screen detail" hidden>
+              <button id="back" class="back" type="button">‹ Contacts</button>
+              <div class="detail-head">
+                <div id="detail-avatar" class="avatar avatar-xl"></div>
+                <h2 id="detail-name"></h2>
+                <div id="detail-class" class="detail-class"></div>
+              </div>
+              <div class="quick-actions" aria-hidden="true">
+                <span>✆<small>call</small></span><span>✉<small>text</small></span><span>@<small>mail</small></span>
+              </div>
+              <dl id="detail-fields" class="fields"></dl>
+              <div class="inspector">
+                <div class="inspector-title">OBJECT INSPECTOR</div>
+                <div class="inspector-meta" id="detail-meta"></div>
+                <table class="attr-table">
+                  <thead><tr><th>attribute</th><th>type</th><th>value</th></tr></thead>
+                  <tbody id="detail-attrs"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="split-v" class="gutter gutter-v" role="separator" aria-orientation="vertical" tabindex="0"
+         aria-label="Resize phone panel (drag or arrow keys, double-click to reset)"></div>
+
+    <!-- 02 EDITOR -->
+    <section class="panel editor-panel" aria-label="Code editor">
+      <div class="panel-bar">
+        <span class="panel-title">02 / EDITOR <span class="muted">— <span id="file-name" class="file-name">untitled</span></span></span>
+        <div class="actions">
+          <div class="font-ctl" data-font="editor" role="group" aria-label="Editor text size">
+            <button type="button" data-step="-1" aria-label="Smaller text">A−</button>
+            <button type="button" class="font-val" data-step="0" title="Reset"></button>
+            <button type="button" data-step="1" aria-label="Larger text">A+</button>
+          </div>
+          <button id="open" class="btn" type="button" title="Open a .py file (Ctrl/⌘ + O)">OPEN</button>
+          <button id="save" class="btn" type="button" title="Save (Ctrl/⌘ + S)">SAVE</button>
+          <button id="save-as" class="btn" type="button" title="Save to a new file (Ctrl/⌘ + Shift + S)">SAVE AS</button>
+          <select id="examples" class="btn" aria-label="Load an example"></select>
+          <button id="run" class="btn btn-primary" type="button" title="Save &amp; run (Ctrl/⌘ + Enter)">▶ RUN</button>
+        </div>
+      </div>
+      <div class="path-bar"><span class="path-label">FILE</span><span class="path-text"><span id="file-path" dir="ltr"></span></span></div>
+      <div id="editor" class="editor"></div>
+    </section>
+
+    <div id="split-h" class="gutter gutter-h" role="separator" aria-orientation="horizontal" tabindex="0"
+         aria-label="Resize editor and terminal (drag or arrow keys, double-click to reset)"></div>
+
+    <!-- 03 TERMINAL -->
+    <section class="panel terminal-panel" aria-label="Python terminal">
+      <div class="panel-bar">
+        <span class="panel-title">03 / TERMINAL <span class="muted">— python</span></span>
+        <div class="actions">
+          <div class="font-ctl" data-font="terminal" role="group" aria-label="Terminal text size">
+            <button type="button" data-step="-1" aria-label="Smaller text">A−</button>
+            <button type="button" class="font-val" data-step="0" title="Reset"></button>
+            <button type="button" data-step="1" aria-label="Larger text">A+</button>
+          </div>
+          <span id="conn" class="chip chip-off">OFFLINE</span>
+          <button id="interrupt" class="btn" type="button" title="Send Ctrl+C">^C</button>
+          <button id="clear" class="btn" type="button">CLEAR</button>
+          <button id="restart" class="btn" type="button" title="Kill the interpreter and start an empty REPL">NEW REPL</button>
+        </div>
+      </div>
+      <div class="path-bar"><span class="path-label">CWD</span><span class="path-text"><span id="term-cwd" dir="ltr">—</span></span></div>
+      <div id="terminal" class="terminal"></div>
+    </section>
+  </main>
+
+  <dialog id="file-dialog" class="file-dialog" aria-labelledby="fd-title">
+    <div class="fd-bar">
+      <span id="fd-title">OPEN</span>
+      <button id="fd-close" class="btn" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="fd-path">
+      <button id="fd-up" class="btn" type="button" title="Parent folder">↑ UP</button>
+      <input id="fd-path" class="fd-input" spellcheck="false" autocomplete="off" aria-label="Folder path (Enter to go)" />
+    </div>
+    <ul id="fd-list" class="fd-list"></ul>
+    <div id="fd-error" class="fd-error" role="alert"></div>
+    <div id="fd-save-row" class="fd-foot">
+      <input id="fd-name" class="fd-input" spellcheck="false" autocomplete="off" aria-label="File name" />
+      <button id="fd-save" class="btn btn-primary" type="button">SAVE</button>
+    </div>
+  </dialog>
+
+  <script src="/static/vendor/codemirror.js"></script>
+  <script src="/static/vendor/cm-python.js"></script>
+  <script src="/static/vendor/cm-matchbrackets.js"></script>
+  <script src="/static/vendor/cm-closebrackets.js"></script>
+  <script src="/static/vendor/cm-active-line.js"></script>
+  <script src="/static/vendor/cm-comment.js"></script>
+  <script src="/static/vendor/xterm.js"></script>
+  <script src="/static/vendor/addon-fit.js"></script>
+  <script src="/static/examples.js"></script>
+  <script src="/static/phone.js"></script>
+  <script src="/static/layout.js"></script>
+  <script src="/static/files.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
