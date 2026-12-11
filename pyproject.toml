@@ -1,0 +1,20 @@
+[project]
+name = "contact-app"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Sinha, Nilotpal", email = "nilotpal.sinha@dolby.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.167.0",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[project.scripts]
+contact-app = "contact_app:main"
+
+[build-system]
+requires = ["uv_build>=0.12.6,<0.13.0"]
+build-backend = "uv_build"
